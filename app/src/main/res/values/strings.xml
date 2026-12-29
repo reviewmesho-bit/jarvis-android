@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">J.A.R.V.I.S.</string>
+    <string name="settings">SETTINGS</string>
+    <string name="status_idle">STANDBY · TAP THE CORE</string>
+    <string name="hint">Tap the core to talk · tap again to stop</string>
+</resources>
