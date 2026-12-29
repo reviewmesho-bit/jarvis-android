@@ -41,6 +41,9 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
     private var listening = false
     private var thinking = false
     private var speaking = false
+    private var handsFree = false
+    private var loopActive = false
+    private lateinit var toggle: TextView
     private val transcript = StringBuilder()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,9 +54,14 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
         status = findViewById(R.id.status)
         logView = findViewById(R.id.log)
         scroll = findViewById(R.id.scroll)
+        toggle = findViewById(R.id.toggle)
 
         reactor.setOnClickListener { onCoreTapped() }
         findViewById<View>(R.id.settings).setOnClickListener { showSettings() }
+        toggle.setOnClickListener { onToggleHandsFree() }
+
+        handsFree = prefs().getBoolean(KEY_HANDS_FREE, false)
+        updateToggle()
 
         recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         recognizer.setRecognitionListener(this)
@@ -80,7 +88,9 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
             tts?.stop()
         }
         reactor.level = 0f
-        if (thinking) thinking = false
+        thinking = false
+        loopActive = false
+        updateToggle()
         setStatus(ReactorView.State.IDLE, "STANDBY · TAP THE CORE")
     }
 
@@ -90,7 +100,11 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
         when {
             speaking -> stopSpeaking()
             listening -> stopListening()
-            thinking -> Toast.makeText(this, "Still working on it, sir.", Toast.LENGTH_SHORT).show()
+            thinking -> {
+                loopActive = false
+                updateToggle()
+                Toast.makeText(this, "Still working on it, sir.", Toast.LENGTH_SHORT).show()
+            }
             else -> startListening()
         }
     }
@@ -118,6 +132,8 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
         listening = true
+        loopActive = handsFree
+        updateToggle()
         reactor.level = 0f
         setStatus(ReactorView.State.LISTENING, "LISTENING…")
         recognizer.startListening(intent)
@@ -125,6 +141,8 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
 
     private fun stopListening() {
         listening = false
+        loopActive = false
+        updateToggle()
         reactor.level = 0f
         recognizer.cancel()
         setStatus(ReactorView.State.IDLE, "STANDBY · TAP THE CORE")
@@ -157,6 +175,8 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
             } catch (e: Exception) {
                 runOnUiThread {
                     thinking = false
+                    loopActive = false
+                    updateToggle()
                     setStatus(ReactorView.State.IDLE, "STANDBY · TAP THE CORE")
                     addMessage("SYSTEM", "Error: ${e.message ?: "request failed"}")
                 }
@@ -191,6 +211,8 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
     private fun say(text: String) {
         val engine = tts
         if (engine == null || !ttsReady) {
+            loopActive = false
+            updateToggle()
             setStatus(ReactorView.State.IDLE, "STANDBY · TAP THE CORE")
             return
         }
@@ -203,11 +225,21 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
     private fun finishSpeaking() {
         if (!speaking) return
         speaking = false
-        setStatus(ReactorView.State.IDLE, "STANDBY · TAP THE CORE")
+        reactor.level = 0f
+        if (handsFree && loopActive) {
+            setStatus(ReactorView.State.LISTENING, "LISTENING…")
+            mainHandler.postDelayed({
+                if (handsFree && loopActive && !speaking && !listening && !thinking) startListening()
+            }, 300L)
+        } else {
+            setStatus(ReactorView.State.IDLE, "STANDBY · TAP THE CORE")
+        }
     }
 
     private fun stopSpeaking() {
         speaking = false
+        loopActive = false
+        updateToggle()
         tts?.stop()
         reactor.level = 0f
         setStatus(ReactorView.State.IDLE, "STANDBY · TAP THE CORE")
@@ -243,6 +275,8 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
         ) {
             addMessage("SYSTEM", "Speech input problem: ${errorName(error)}")
         }
+        loopActive = false
+        updateToggle()
         setStatus(ReactorView.State.IDLE, "STANDBY · TAP THE CORE")
     }
 
@@ -253,6 +287,8 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             ?.firstOrNull()?.trim().orEmpty()
         if (text.isEmpty()) {
+            loopActive = false
+            updateToggle()
             setStatus(ReactorView.State.IDLE, "STANDBY · TAP THE CORE")
             return
         }
@@ -347,6 +383,36 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
         }
     }
 
+    private fun onToggleHandsFree() {
+        handsFree = !handsFree
+        prefs().edit().putBoolean(KEY_HANDS_FREE, handsFree).apply()
+        if (!handsFree) {
+            loopActive = false
+            if (listening) {
+                listening = false
+                recognizer.cancel()
+            }
+            if (speaking) {
+                speaking = false
+                tts?.stop()
+            }
+            reactor.level = 0f
+            if (!thinking) setStatus(ReactorView.State.IDLE, "STANDBY · TAP THE CORE")
+        }
+        updateToggle()
+    }
+
+    private fun updateToggle() {
+        toggle.text = when {
+            !handsFree -> getString(R.string.hands_free_off)
+            loopActive -> getString(R.string.hands_free_active)
+            else -> getString(R.string.hands_free_on)
+        }
+        toggle.setTextColor(
+            if (handsFree && loopActive) 0xFF29D3FF.toInt() else 0xFF6FA3BD.toInt()
+        )
+    }
+
     private fun prefs() = getSharedPreferences("jarvis", Context.MODE_PRIVATE)
 
     // ---- ui helpers --------------------------------------------------------
@@ -381,6 +447,7 @@ class MainActivity : Activity(), RecognitionListener, TextToSpeech.OnInitListene
         private const val REQ_AUDIO = 1001
         private const val KEY_API = "openai_api_key"
         private const val KEY_MODEL = "openai_model"
+        private const val KEY_HANDS_FREE = "hands_free"
         private const val DEFAULT_MODEL = "gpt-4o-mini"
         private const val MAX_HISTORY = 20
     }

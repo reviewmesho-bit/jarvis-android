@@ -11,6 +11,8 @@ Built with plain Kotlin and the Android framework — no third-party libraries.
   (slow idle pulse, fast spin while thinking, bright while speaking).
 - **Voice in** — Android's speech recognizer (partial results shown live as you talk).
 - **Voice out** — Android text-to-speech in a British voice.
+- **Hands-free conversation** — flip the `HANDS-FREE` toggle at the bottom and JARVIS
+  listens again automatically after every reply; tap the core to stop the loop.
 - **Brain** — the OpenAI Chat Completions API with a JARVIS system prompt and
   conversation memory (last 20 messages).
 - **Settings** — tap `SETTINGS` in the top-right to paste your OpenAI API key and pick

@@ -84,4 +84,17 @@
         android:text="@string/hint"
         android:textColor="@color/dim"
         android:textSize="11sp" />
+
+    <TextView
+        android:id="@+id/toggle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:fontFamily="monospace"
+        android:gravity="center"
+        android:letterSpacing="0.15"
+        android:padding="10dp"
+        android:text="@string/hands_free_off"
+        android:textColor="@color/dim"
+        android:textSize="12sp" />
 </LinearLayout>

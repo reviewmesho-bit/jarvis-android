@@ -4,4 +4,7 @@
     <string name="settings">SETTINGS</string>
     <string name="status_idle">STANDBY · TAP THE CORE</string>
     <string name="hint">Tap the core to talk · tap again to stop</string>
+    <string name="hands_free_off">HANDS-FREE  ○  OFF</string>
+    <string name="hands_free_on">HANDS-FREE  ●  ON — TAP THE CORE</string>
+    <string name="hands_free_active">HANDS-FREE  ●  ON — TAP CORE TO STOP</string>
 </resources>
